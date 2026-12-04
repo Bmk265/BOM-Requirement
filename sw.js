@@ -1,89 +1,48 @@
-const VERSION = 'v1.0.1';
-const SHELL_CACHE = `bom-shell-${VERSION}`;
-const DATA_CACHE = `bom-data-${VERSION}`;
+const CACHE_NAME = 'bomreq-standalone-v1';
+const APP_SHELL = ['./', './index.html', './manifest.json', './icon.svg'];
 
-// Cache the app shell + the Excel library + the icon
-const SHELL_URLS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './icon.svg',
-  'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
-];
-
-// Install: Cache the shell and CDN
-self.addEventListener('install', (event) => {
+self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => {
-      return Promise.all(
-        SHELL_URLS.map(url => cache.add(url).catch(err => console.warn('Failed to cache:', url)))
-      );
-    }).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting())
   );
 });
 
-// Activate: Clean up old versions
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter(key => key !== SHELL_CACHE && key !== DATA_CACHE).map(key => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
 });
 
-// Fetch: Intercept requests
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
-
   const url = new URL(req.url);
 
-  // 1. Data files (bom.csv, bom.xlsx) -> Network First, fallback to cache
-  if (/\/bom\.(csv|xlsx|xls)$/i.test(url.pathname)) {
-    event.respondWith(networkFirst(req, DATA_CACHE));
+  // Never intercept Firebase Realtime Database or external API calls
+  if (url.hostname.includes('firebaseio.com') || url.hostname.includes('googleapis.com')) return;
+
+  // Network-first for HTML & CSV/Excel files so updates arrive immediately
+  if (req.mode === 'navigate' || /\.(html|csv|xlsx?)$/i.test(url.pathname)) {
+    event.respondWith(
+      fetch(req)
+        .then(res => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req).then(cached => cached || caches.match('./index.html')))
+    );
     return;
   }
 
-  // 2. HTML navigation -> Network First so updates propagate
-  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
-    event.respondWith(networkFirst(req, SHELL_CACHE));
-    return;
-  }
-
-  // 3. CDN (xlsx) & Icons -> Cache First
-  event.respondWith(cacheFirst(req, SHELL_CACHE));
+  // Cache-first for icons, manifest, and CDN libraries
+  event.respondWith(
+    caches.match(req).then(cached => cached || fetch(req).then(res => {
+      const copy = res.clone();
+      caches.open(CACHE_NAME).then(c => c.put(req, copy));
+      return res;
+    }))
+  );
 });
-
-// Strategy: Network First
-async function networkFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
-  // Strip query strings for cache keys
-  const cacheKey = new Request(req.url.split('?')[0], { method: 'GET' });
-  
-  try {
-    const fresh = await fetch(cacheKey, { cache: 'no-store' });
-    if (fresh.ok) await cache.put(cacheKey, fresh.clone());
-    return fresh;
-  } catch (err) {
-    const cached = await cache.match(cacheKey);
-    if (cached) return cached;
-    return new Response('Offline — resource not cached', { status: 503 });
-  }
-}
-
-// Strategy: Cache First
-async function cacheFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(req);
-  if (cached) return cached;
-  
-  try {
-    const res = await fetch(req);
-    if (res.ok) await cache.put(req, res.clone());
-    return res;
-  } catch (err) {
-    return new Response('', { status: 504 });
-  }
-}
