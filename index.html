@@ -7,42 +7,78 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
-:root{--bg:#f8fafc;--card:#fff;--bd:#e2e8f0;--bd2:#cbd5e1;--tx:#0f172a;--tx2:#475569;--tx3:#94a3b8;--ac:#2563eb;--ac2:#1d4ed8;--acbg:#eff6ff;--ok:#059669;--okbg:#ecfdf5;--wn:#d97706;--wnbg:#fffbeb;--er:#dc2626;--erbg:#fef2f2;--sh:0 1px 2px rgba(0,0,0,.04),0 1px 3px rgba(0,0,0,.06)}
-*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8fafc;--card:#fff;--bd:#e2e8f0;--bd2:#cbd5e1;
+  --tx:#0f172a;--tx2:#475569;--tx3:#94a3b8;
+  --ac:#2563eb;--ac2:#1d4ed8;--acbg:#eff6ff;
+  --ok:#059669;--okbg:#ecfdf5;--wn:#d97706;--wnbg:#fffbeb;
+  --er:#dc2626;--erbg:#fef2f2;
+  --sh:0 1px 2px rgba(0,0,0,.04),0 1px 3px rgba(0,0,0,.06);
+  --ease:cubic-bezier(0.22,1,0.36,1);
+  --t-fast:120ms;
+  --t-med:160ms;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
-.login-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#eff6ff,#f8fafc 40%,#e0e7ff);z-index:1000}
-.login-card{background:#fff;border-radius:16px;padding:44px 40px 32px;width:420px;max-width:100%;box-shadow:0 20px 60px rgba(30,58,138,.12);text-align:center}
+
+/* SMOOTH GPU TRANSITIONS */
+@keyframes tabReveal{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes dropReveal{from{opacity:0;transform:translate3d(0,-4px,0) scale(0.98)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes toastIn{from{opacity:0;transform:translate3d(0,10px,0) scale(0.96)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes spin360{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+.login-screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#eff6ff,#f8fafc 40%,#e0e7ff);z-index:1000;transition:opacity var(--t-med) var(--ease)}
+.login-card{background:#fff;border-radius:16px;padding:44px 40px 36px;width:420px;max-width:100%;box-shadow:0 20px 60px rgba(30,58,138,.12);text-align:center;animation:tabReveal var(--t-med) var(--ease)}
 .login-logo{width:80px;height:80px;margin:0 auto 18px;display:block}
 .login-card h1{font-size:20px;font-weight:700;margin-bottom:4px}
 .login-sub{color:var(--tx3);font-size:12.5px;margin-bottom:28px}
 .field{text-align:left;margin-bottom:14px}
 .field label{display:block;font-size:11px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
-.field input{width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:8px;font-size:13.5px;font-family:inherit}
+.field input{width:100%;padding:11px 14px;border:1px solid var(--bd);border-radius:8px;font-size:13.5px;font-family:inherit;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 .field input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--acbg)}
 .login-error{background:var(--erbg);color:var(--er);padding:9px 12px;border-radius:7px;font-size:12px;margin-bottom:14px;display:none;border:1px solid #fecaca;text-align:left}
-.login-error.show{display:block}
-.btn-login{width:100%;padding:12px;font-size:14px;font-weight:600;background:var(--ac);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit}
+.login-error.show{display:block;animation:tabReveal var(--t-fast) var(--ease)}
+.btn-login{width:100%;padding:12px;font-size:14px;font-weight:600;background:var(--ac);color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:inherit;transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
 .btn-login:hover{background:var(--ac2)}
-.login-footer{margin-top:24px;padding-top:18px;border-top:1px solid var(--bd);color:var(--tx3);font-size:11px}
-.login-footer strong{color:var(--tx2)}
+.btn-login:active{transform:scale(0.985)}
+
 header{background:var(--card);border-bottom:1px solid var(--bd);padding:14px 32px;display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:50}
-header .logo{width:32px;height:32px}
-header h1{font-size:15px;font-weight:600}
+header .logo{width:32px;height:32px;flex-shrink:0}
+header h1{font-size:15px;font-weight:600;white-space:nowrap}
 header .spacer{flex:1}
-header .user-info{display:flex;align-items:center;gap:10px}
+header .user-info{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header .user-chip{display:inline-flex;background:var(--acbg);color:var(--ac);padding:4px 10px;border-radius:14px;font-weight:600;font-size:11.5px}
-header .logout-btn{background:transparent;border:1px solid var(--bd);color:var(--tx2);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-family:inherit}
+header .sync-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:14px;font-size:11px;font-weight:600;background:var(--okbg);color:var(--ok);border:1px solid #a7f3d0;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
+header .sync-badge.syncing{background:var(--wnbg);color:var(--wn);border-color:#fde68a}
+header .sync-badge.offline{background:var(--erbg);color:var(--er);border-color:#fecaca}
+header .sync-dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+header .refresh-btn{display:inline-flex;align-items:center;gap:5px;background:var(--card);border:1px solid var(--bd);color:var(--tx2);padding:5px 11px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:600;font-family:inherit;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+header .refresh-btn:hover{background:var(--acbg);color:var(--ac);border-color:#bfdbfe}
+header .refresh-btn:active{transform:scale(0.96)}
+header .refresh-btn .ico-spin{display:inline-block;font-size:13px;line-height:1}
+header .refresh-btn.spinning .ico-spin{animation:spin360 0.55s linear infinite}
+header .logout-btn{background:transparent;border:1px solid var(--bd);color:var(--tx2);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-family:inherit;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
 header .logout-btn:hover{background:var(--erbg);color:var(--er);border-color:#fecaca}
-header .install-btn{background:var(--ok);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:500;font-family:inherit;display:none}
-nav{background:var(--card);border-bottom:1px solid var(--bd);padding:0 32px;display:flex;gap:2px;overflow-x:auto;position:sticky;top:61px;z-index:49}
-nav button{background:transparent;border:none;padding:11px 14px;color:var(--tx2);cursor:pointer;border-bottom:2px solid transparent;font-size:13px;font-weight:500;white-space:nowrap;font-family:inherit;display:flex;align-items:center;gap:6px}
+header .logout-btn:active{transform:scale(0.96)}
+header .install-btn{background:var(--ok);color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:11.5px;font-weight:500;font-family:inherit;display:none;transition:opacity var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+header .install-btn:active{transform:scale(0.96)}
+
+nav{background:var(--card);border-bottom:1px solid var(--bd);padding:0 32px;display:flex;gap:2px;overflow-x:auto;position:sticky;top:61px;z-index:49;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{background:transparent;border:none;padding:11px 14px;color:var(--tx2);cursor:pointer;border-bottom:2px solid transparent;font-size:13px;font-weight:500;white-space:nowrap;font-family:inherit;display:flex;align-items:center;gap:6px;transition:color var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease)}
+nav button:hover{color:var(--tx);background:rgba(241,245,249,.6)}
 nav button.active{color:var(--ac);border-bottom-color:var(--ac)}
-nav button .num{display:inline-flex;width:18px;height:18px;background:var(--bd);color:var(--tx2);border-radius:50%;align-items:center;justify-content:center;font-size:10px;font-weight:600}
+nav button .num{display:inline-flex;width:18px;height:18px;background:var(--bd);color:var(--tx2);border-radius:50%;align-items:center;justify-content:center;font-size:10px;font-weight:600;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
 nav button.active .num{background:var(--ac);color:#fff}
 nav button .badge{background:var(--er);color:#fff;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:600}
+
 main{padding:24px 32px;max-width:100%;margin:0 auto}
-.tab{display:none}.tab.active{display:block}
+.tab{display:none;will-change:transform,opacity}
+.tab.active{display:block;animation:tabReveal var(--t-med) var(--ease)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:20px;box-shadow:var(--sh);margin-bottom:16px}
 h2{font-size:15px;font-weight:600;margin-bottom:4px}
 .hint{color:var(--tx3);font-size:11.5px;margin-bottom:12px;line-height:1.6}
@@ -50,24 +86,24 @@ h2{font-size:15px;font-weight:600;margin-bottom:4px}
 .github-loader{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:14px}
 .github-loader label{display:block;font-size:11px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
 .gh-input-row{display:flex;gap:8px}
-.gh-input-row input{flex:1;padding:9px 12px;border:1px solid var(--bd);border-radius:7px;font-family:ui-monospace,monospace;font-size:11.5px}
+.gh-input-row input{flex:1;padding:9px 12px;border:1px solid var(--bd);border-radius:7px;font-family:ui-monospace,monospace;font-size:11.5px;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 .gh-input-row input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--acbg)}
 .gh-hint{color:var(--tx3);font-size:10.5px;margin-top:6px}
 
 /* MULTI-SELECT FILTER CSS */
 .filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;z-index:10;position:relative}
-.filter-bar input[type="text"]{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;font-size:12px;font-family:inherit;background:#fff;flex:1;min-width:220px}
+.filter-bar input[type="text"]{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;font-size:12px;font-family:inherit;background:#fff;flex:1;min-width:220px;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 .filter-bar input[type="text"]:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 2px var(--acbg)}
 .filter-bar .fcount{color:var(--tx3);font-size:11.5px;margin-left:auto;font-weight:500}
 .filter-bar .flabel{font-size:10.5px;font-weight:600;color:var(--tx2);text-transform:uppercase;letter-spacing:.4px}
 
 .multi-select{position:relative;min-width:140px;font-size:12px;user-select:none}
-.ms-header{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx2)}
+.ms-header{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;background:#fff;cursor:pointer;display:flex;justify-content:space-between;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx2);transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
 .ms-header:hover{border-color:var(--bd2)}
 .multi-select.open .ms-header{border-color:var(--ac);box-shadow:0 0 0 2px var(--acbg);color:var(--ac)}
 .ms-list{display:none;position:absolute;top:100%;left:0;min-width:100%;background:#fff;border:1px solid var(--bd);border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.1);z-index:100;max-height:200px;overflow-y:auto;margin-top:4px;padding:4px 0}
-.multi-select.open .ms-list{display:block}
-.ms-list label{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;margin:0;font-weight:normal;color:var(--tx);border-bottom:none;text-transform:none;letter-spacing:normal}
+.multi-select.open .ms-list{display:block;animation:dropReveal var(--t-fast) var(--ease);transform-origin:top left}
+.ms-list label{display:flex;align-items:center;gap:8px;padding:6px 10px;cursor:pointer;margin:0;font-weight:normal;color:var(--tx);border-bottom:none;text-transform:none;letter-spacing:normal;transition:background var(--t-fast) var(--ease)}
 .ms-list label:hover{background:var(--acbg)}
 .ms-list input[type="checkbox"]{cursor:pointer;accent-color:var(--ac);width:14px;height:14px;margin:0}
 
@@ -79,28 +115,34 @@ h2{font-size:15px;font-weight:600;margin-bottom:4px}
 .grid-table td{border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);vertical-align:top}
 .grid-table tr:last-child td{border-bottom:none}
 .grid-table td:last-child{border-right:none}
-.grid-table td[contenteditable]{padding:7px 10px;outline:none;min-height:30px;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.grid-table td[contenteditable]{padding:7px 10px;outline:none;min-height:30px;line-height:1.4;white-space:pre-wrap;word-break:break-word;transition:background var(--t-fast) var(--ease)}
 .grid-table td[contenteditable]:focus{background:var(--acbg);box-shadow:inset 0 0 0 2px var(--ac);position:relative;z-index:1}
 .grid-table td[contenteditable]:empty:before{content:attr(data-ph);color:var(--tx3);opacity:.6;pointer-events:none}
 .grid-table td.rownum{background:var(--bg);text-align:center;color:var(--tx3);font-size:10.5px;padding:8px 4px;width:38px;user-select:none}
 .grid-table td.actions{width:36px;text-align:center;padding:0}
-.grid-table .del-btn{background:transparent;border:none;color:var(--tx3);cursor:pointer;padding:5px 8px;font-size:14px;border-radius:4px;font-family:inherit}
+.grid-table .del-btn{background:transparent;border:none;color:var(--tx3);cursor:pointer;padding:5px 8px;font-size:14px;border-radius:4px;font-family:inherit;transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
 .grid-table .del-btn:hover{background:var(--erbg);color:var(--er)}
 .grid-table td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace;font-size:11.5px}
 .grid-table tbody tr:hover td.rownum{background:var(--acbg);color:var(--ac);font-weight:600}
 .grid-table tbody tr:hover td:not(.rownum):not(.actions){background:#fafbfc}
-.btn{display:inline-flex;align-items:center;gap:6px;background:var(--ac);color:#fff;border:none;padding:8px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;white-space:nowrap}
+
+.btn{display:inline-flex;align-items:center;gap:6px;background:var(--ac);color:#fff;border:none;padding:8px 14px;border-radius:7px;cursor:pointer;font-size:12px;font-weight:500;font-family:inherit;white-space:nowrap;transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
 .btn:hover{background:var(--ac2)}
+.btn:active{transform:scale(0.97)}
 .btn.sec{background:var(--card);color:var(--tx2);border:1px solid var(--bd)}
 .btn.sec:hover{background:var(--bg);color:var(--tx);border-color:var(--bd2)}
 .btn.sm{padding:5px 10px;font-size:11px}
 .btn.ok{background:var(--ok)}
+.btn.ok:hover{background:#047857}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.drop-zone{border:2px dashed var(--bd2);border-radius:10px;padding:12px 16px;text-align:left;color:var(--tx2);cursor:pointer;background:var(--bg);margin-bottom:14px;display:flex;align-items:center;gap:12px}
+
+.drop-zone{border:2px dashed var(--bd2);border-radius:10px;padding:12px 16px;text-align:left;color:var(--tx2);cursor:pointer;background:var(--bg);margin-bottom:14px;display:flex;align-items:center;gap:12px;transition:border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
 .drop-zone:hover,.drop-zone.drag{border-color:var(--ac);background:var(--acbg);color:var(--ac)}
+.drop-zone:active{transform:scale(0.995)}
 .drop-zone .icon{font-size:20px}
 .drop-zone .title{font-weight:500;font-size:12px}
 .drop-zone .sub{font-size:11px;color:var(--tx3)}
+
 table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;background:var(--card);border:1px solid var(--bd);border-radius:8px;overflow:hidden}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--bd);vertical-align:top}
 th{background:var(--bg);color:var(--tx2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;position:sticky;top:0;z-index:2}
@@ -108,14 +150,16 @@ tbody tr:hover td{background:#fafbfc}
 tbody tr:last-child td{border-bottom:none}
 td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,monospace;font-size:11.5px}
 .table-wrap{max-height:calc(100vh - 380px);overflow:auto;border-radius:8px}
-.summary{background:var(--okbg);border:1px solid #a7f3d0;color:#065f46;padding:10px 14px;border-radius:8px;font-size:12px;margin:10px 0}
+.summary{background:var(--okbg);border:1px solid #a7f3d0;color:#065f46;padding:10px 14px;border-radius:8px;font-size:12px;margin:10px 0;animation:tabReveal var(--t-fast) var(--ease)}
 .warn{padding:9px 12px;border-radius:7px;margin:6px 0;font-size:12px;display:flex;align-items:flex-start;gap:8px;line-height:1.5}
 .warn.error{background:var(--erbg);color:#991b1b;border:1px solid #fecaca;border-left:3px solid var(--er)}
 .warn.warning{background:var(--wnbg);color:#92400e;border:1px solid #fde68a;border-left:3px solid var(--wn)}
 .warn .ico{flex-shrink:0;font-weight:700}
+
 .stage-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:6px;margin-top:8px}
-.stage-list label{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--card);border:1px solid var(--bd);border-radius:7px;cursor:pointer;font-size:12px;user-select:none}
+.stage-list label{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--card);border:1px solid var(--bd);border-radius:7px;cursor:pointer;font-size:12px;user-select:none;transition:border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
 .stage-list label:hover{border-color:var(--bd2);background:var(--bg)}
+.stage-list label:active{transform:scale(0.99)}
 .stage-list label input{cursor:pointer;accent-color:var(--ac);width:15px;height:15px}
 .stage-list label.on{border-color:var(--ac);background:var(--acbg)}
 .stage-list label.disabled{opacity:.5;cursor:not-allowed}
@@ -126,16 +170,26 @@ td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospa
 .empty{padding:40px 20px;text-align:center;color:var(--tx3);font-size:12px;background:var(--bg);border-radius:8px;border:1px dashed var(--bd)}
 .empty .icon{font-size:32px;display:block;margin-bottom:8px;opacity:.5}
 details{margin-top:16px}
-details summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--tx2);font-size:12px}
-textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:12px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.6;resize:vertical}
+details summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--tx2);font-size:12px;transition:color var(--t-fast) var(--ease)}
+details summary:hover{color:var(--tx)}
+textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:12px;font-family:ui-monospace,monospace;font-size:11px;line-height:1.6;resize:vertical;transition:border-color var(--t-fast) var(--ease),background var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 0 0 3px var(--acbg)}
 .family-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:10px;margin-top:10px}
 .family-card{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;font-size:11.5px}
 .family-card h4{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--ac);margin-bottom:6px;font-weight:700}
 .family-card code{background:var(--card);padding:1px 4px;border-radius:3px;font-size:10px;border:1px solid var(--bd);margin-right:3px;display:inline-block;margin-bottom:2px}
-.toast{position:fixed;bottom:24px;right:24px;background:var(--tx);color:#fff;padding:12px 18px;border-radius:8px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:2000;max-width:380px}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--tx);color:#fff;padding:12px 18px;border-radius:8px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,.2);z-index:2000;max-width:380px;animation:toastIn var(--t-med) var(--ease)}
 .toast.ok{background:var(--ok)}
 .toast.err{background:var(--er)}
+
+/* MOBILE RESPONSIVE TWEAKS */
+@media (max-width: 640px) {
+  header { padding: 12px 16px; gap: 8px; flex-wrap: wrap; }
+  nav { padding: 0 12px; top: 57px; }
+  main { padding: 14px 12px; }
+  .card { padding: 14px; }
+  .gh-input-row { flex-direction: column; }
+}
 
 /* ── PRINT HELPERS (screen) ─────────────────────────────── */
 .print-header{display:none}
@@ -183,12 +237,13 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 #offlineBanner {
   display: none; position: fixed; top: 0; left: 0; right: 0; 
   background: #d97706; color: #fff; text-align: center; 
-  padding: 8px; font-size: 12px; font-weight: 600; z-index: 9999;
+  padding: 6px 10px; font-size: 11.5px; font-weight: 600; z-index: 9999;
+  animation: dropReveal var(--t-fast) var(--ease);
 }
 </style></head><body>
 
 <!-- OFFLINE BANNER -->
-<div id="offlineBanner">⚠️ You are offline. Using saved data.</div>
+<div id="offlineBanner">⚠️ Browser reports offline — tap Refresh anytime to check live server</div>
 
 <div id="loginScreen" class="login-screen">
   <div class="login-card">
@@ -196,12 +251,11 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
     <h1>BOM Requirement</h1>
     <p class="login-sub">Sign in to continue</p>
     <form onsubmit="handleLogin(event)">
-      <div class="field"><label for="loginUser">Username</label><input type="text" id="loginUser" autocomplete="username" required placeholder="manikanta" autofocus></div>
+      <div class="field"><label for="loginUser">Username</label><input type="text" id="loginUser" autocomplete="username" required placeholder="Enter username" autofocus></div>
       <div class="field"><label for="loginPass">Password</label><input type="password" id="loginPass" autocomplete="current-password" required placeholder="••••••••"></div>
       <div class="login-error" id="loginError"></div>
       <button type="submit" class="btn-login">Sign in</button>
     </form>
-    <div class="login-footer">Access: <strong>manikanta</strong> · <strong>rasheed</strong> · <strong>rakesh</strong> · <strong>admin</strong></div>
   </div>
 </div>
 
@@ -210,7 +264,13 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
   <svg class="logo" viewBox="0 0 512 512"><defs><linearGradient id="hgbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e40af"/><stop offset="1" stop-color="#2563eb"/></linearGradient><linearGradient id="hgcop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f59e0b"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#hgbg)"/><path d="M256 96 L400 176 L400 336 L256 416 L112 336 L112 176 Z" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round" opacity="0.95"/><circle cx="256" cy="256" r="92" fill="none" stroke="#fff" stroke-width="18" opacity="0.85"/><circle cx="256" cy="222" r="20" fill="url(#hgcop)"/><circle cx="226" cy="280" r="20" fill="url(#hgcop)"/><circle cx="286" cy="280" r="20" fill="url(#hgcop)"/></svg>
   <h1>BOM Requirement</h1>
   <div class="spacer"></div>
-  <div class="user-info"><span class="user-chip" id="userChip">—</span><button class="install-btn" id="installBtn" onclick="installApp()">⬇ Install App</button><button class="logout-btn" onclick="logout()">Sign out</button></div>
+  <div class="user-info">
+    <button class="refresh-btn" id="refreshBtn" onclick="forceRefreshLive()" title="Fetch latest live data from server"><span class="ico-spin">↻</span><span>Refresh</span></button>
+    <span class="sync-badge syncing" id="syncBadge" title="Firebase Live Sync Status"><span class="sync-dot"></span><span id="syncText">Connecting…</span></span>
+    <span class="user-chip" id="userChip">—</span>
+    <button class="install-btn" id="installBtn" onclick="installApp()">⬇ Install App</button>
+    <button class="logout-btn" onclick="logout()">Sign out</button>
+  </div>
 </header>
 <nav>
   <button data-t="setup" class="active"><span class="num">1</span>BOM Setup</button>
@@ -233,11 +293,11 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 <section id="setup" class="tab active">
 <div class="card">
   <h2>BOM Sheet</h2>
-  <p class="hint">Load from GitHub, upload a file, or paste rows. Saved locally.</p>
+  <p class="hint">Load from GitHub, upload a file, or paste rows. Syncs live across all devices automatically.</p>
   <div class="github-loader">
     <label>📦 Load from GitHub repository</label>
     <div class="gh-input-row"><input type="url" id="ghUrl" placeholder="https://raw.githubusercontent.com/user/repo/main/bom.csv"><button class="btn" onclick="loadFromGitHubUrl()">Load from GitHub</button></div>
-    <div class="gh-hint">Paste a raw URL or github.com blob URL. On GitHub Pages, <code>./bom.csv</code> and <code>./bom.xlsx</code> auto-load on first visit.</div>
+    <div class="gh-hint">Paste a raw URL or github.com blob URL. On GitHub Pages, <code>./bom.csv</code> and <code>./bom.xlsx</code> auto-load if cloud is empty.</div>
   </div>
   <div class="drop-zone" id="bomDrop"><span class="icon">📄</span><div><div class="title">Or upload BOM file / click</div><div class="sub">.csv / .xlsx / .xls</div></div></div>
   <input type="file" id="bomFile" accept=".csv,.xlsx,.xls" style="display:none">
@@ -254,7 +314,7 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 <section id="plan" class="tab">
 <div class="card">
   <h2>Planning Data</h2>
-  <p class="hint">Paste rows (Tab-separated). No header needed. <strong>Machine Name</strong> is the last column. Inner-family stages require Material.</p>
+  <p class="hint">Paste rows (Tab-separated). No header needed. <strong>Machine Name</strong> is the last column. Inner-family stages require Material. Syncs live across all devices.</p>
   <div class="drop-zone" id="planDrop"><span class="icon">📋</span><div><div class="title">Drop planning file or click</div><div class="sub">.csv / .xlsx / .xls</div></div></div>
   <input type="file" id="planFile" accept=".csv,.xlsx,.xls" style="display:none">
   <div class="grid-toolbar"><button class="btn sec sm" onclick="addPlanRow()">+ Add row</button><button class="btn sec sm" onclick="clearPlanGrid()">Clear all</button><span class="count" id="planCount">0 rows</span></div>
@@ -366,6 +426,255 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 </div>
 
 <script>
+/* ==========================================================
+   FIREBASE REALTIME DATABASE CONFIG
+   ========================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAl7nRh7ifxet1vc-eR4QQXnuw92Yndvnc",
+  authDomain: "bom-requirement.firebaseapp.com",
+  databaseURL: "https://bom-requirement-default-rtdb.firebaseio.com",
+  projectId: "bom-requirement",
+  storageBucket: "bom-requirement.firebasestorage.app",
+  messagingSenderId: "308570103375",
+  appId: "1:308570103375:web:c20ce5e7025c849a82143a"
+};
+const DB_ROOT = 'bomreq_v1';
+const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
+
+let dbRef = null;
+let firebaseReady = false;
+const lastAppliedTs = { bom: 0, plan: 0, stages: 0, synonyms: 0, generated: 0 };
+const syncTimers = {};
+
+function setSyncStatus(state, label) {
+  const badge = document.getElementById('syncBadge');
+  const txt = document.getElementById('syncText');
+  if (!badge || !txt) return;
+  badge.className = 'sync-badge ' + (state === 'live' ? '' : state);
+  txt.textContent = label;
+}
+
+function applyCloudSnapshot(rootData, forceApply = false) {
+  if (!rootData || typeof rootData !== 'object') return false;
+  let updated = false;
+
+  if (rootData.bom && Array.isArray(rootData.bom.rows)) {
+    const val = rootData.bom;
+    if (forceApply || ((val.by !== DEVICE_ID || val.ts > lastAppliedTs.bom) && (!val.ts || val.ts > lastAppliedTs.bom))) {
+      lastAppliedTs.bom = val.ts || Date.now();
+      localStorage.setItem(LS_BOM, JSON.stringify(val.rows));
+      applyBomRowsToDom(val.rows);
+      updated = true;
+    }
+  }
+
+  if (rootData.plan && Array.isArray(rootData.plan.rows)) {
+    const val = rootData.plan;
+    if (forceApply || ((val.by !== DEVICE_ID || val.ts > lastAppliedTs.plan) && (!val.ts || val.ts > lastAppliedTs.plan))) {
+      lastAppliedTs.plan = val.ts || Date.now();
+      localStorage.setItem(LS_PLAN, JSON.stringify(val.rows));
+      applyPlanRowsToDom(val.rows);
+      updated = true;
+    }
+  }
+
+  if (rootData.stages && Array.isArray(rootData.stages.selected)) {
+    const val = rootData.stages;
+    if (forceApply || !val.ts || val.ts > lastAppliedTs.stages) {
+      lastAppliedTs.stages = val.ts || Date.now();
+      localStorage.setItem(LS_STG, JSON.stringify(val.selected));
+      refreshStages();
+      updated = true;
+    }
+  }
+
+  if (rootData.synonyms && rootData.synonyms.map) {
+    const val = rootData.synonyms;
+    if (forceApply || !val.ts || val.ts > lastAppliedTs.synonyms) {
+      lastAppliedTs.synonyms = val.ts || Date.now();
+      SYNONYMS = normalizeSynonymMap(val.map);
+      localStorage.setItem('bomreq.synonyms', JSON.stringify(SYNONYMS));
+      loadSynEditor();
+      updated = true;
+    }
+  }
+
+  if (rootData.generated) {
+    const val = rootData.generated;
+    if (forceApply || !val.ts || val.ts > lastAppliedTs.generated) {
+      lastAppliedTs.generated = val.ts || Date.now();
+      S.detail = Array.isArray(val.detail) ? val.detail : [];
+      S.warns = Array.isArray(val.warns) ? val.warns : [];
+      renderTotal();
+      renderDetail();
+      renderWarns();
+      const b = document.getElementById('warnBadge');
+      if (S.warns.length) { b.textContent = S.warns.length; b.style.display = 'inline'; }
+      else b.style.display = 'none';
+      updated = true;
+    }
+  }
+
+  return updated;
+}
+
+function initFirebaseSync() {
+  if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.databaseURL) {
+    setSyncStatus('offline', 'Local Only');
+    return;
+  }
+  try {
+    if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.database();
+    dbRef = db.ref(DB_ROOT);
+    firebaseReady = true;
+
+    db.ref('.info/connected').on('value', snap => {
+      if (snap.val() === true) setSyncStatus('live', 'Live Sync');
+      else setSyncStatus('offline', 'Offline');
+    });
+
+    // 1. Live BOM rows listener
+    dbRef.child('bom').on('value', snap => {
+      const val = snap.val();
+      if (!val || !Array.isArray(val.rows)) return;
+      if (val.by === DEVICE_ID && val.ts <= lastAppliedTs.bom) return;
+      if (val.ts && val.ts <= lastAppliedTs.bom) return;
+      lastAppliedTs.bom = val.ts || Date.now();
+      localStorage.setItem(LS_BOM, JSON.stringify(val.rows));
+      applyBomRowsToDom(val.rows);
+      if (val.by && val.by !== DEVICE_ID) {
+        toast(`🔄 BOM updated by ${val.user || 'another device'}`, 'ok');
+      }
+    });
+
+    // 2. Live Planning rows listener
+    dbRef.child('plan').on('value', snap => {
+      const val = snap.val();
+      if (!val || !Array.isArray(val.rows)) return;
+      if (val.by === DEVICE_ID && val.ts <= lastAppliedTs.plan) return;
+      if (val.ts && val.ts <= lastAppliedTs.plan) return;
+      lastAppliedTs.plan = val.ts || Date.now();
+      localStorage.setItem(LS_PLAN, JSON.stringify(val.rows));
+      applyPlanRowsToDom(val.rows);
+      if (val.by && val.by !== DEVICE_ID) {
+        toast(`🔄 Planning updated by ${val.user || 'another device'}`, 'ok');
+      }
+    });
+
+    // 3. Live Stage filter listener
+    dbRef.child('stages').on('value', snap => {
+      const val = snap.val();
+      if (!val || !Array.isArray(val.selected)) return;
+      if (val.ts && val.ts <= lastAppliedTs.stages) return;
+      lastAppliedTs.stages = val.ts || Date.now();
+      localStorage.setItem(LS_STG, JSON.stringify(val.selected));
+      refreshStages();
+    });
+
+    // 4. Live Synonyms listener
+    dbRef.child('synonyms').on('value', snap => {
+      const val = snap.val();
+      if (!val || !val.map) return;
+      if (val.ts && val.ts <= lastAppliedTs.synonyms) return;
+      lastAppliedTs.synonyms = val.ts || Date.now();
+      SYNONYMS = normalizeSynonymMap(val.map);
+      localStorage.setItem('bomreq.synonyms', JSON.stringify(SYNONYMS));
+      loadSynEditor();
+    });
+
+    // 5. Live Generated BOM results listener
+    dbRef.child('generated').on('value', snap => {
+      const val = snap.val();
+      if (!val) return;
+      if (val.ts && val.ts <= lastAppliedTs.generated) return;
+      lastAppliedTs.generated = val.ts || Date.now();
+      S.detail = Array.isArray(val.detail) ? val.detail : [];
+      S.warns = Array.isArray(val.warns) ? val.warns : [];
+      renderTotal();
+      renderDetail();
+      renderWarns();
+      const b = document.getElementById('warnBadge');
+      if (S.warns.length) { b.textContent = S.warns.length; b.style.display = 'inline'; }
+      else b.style.display = 'none';
+      if (val.by && val.by !== DEVICE_ID && S.detail.length) {
+        toast(`📊 Generated BOM synced (${S.detail.length} rows)`, 'ok');
+      }
+    });
+  } catch (err) {
+    console.warn('Firebase init failed:', err);
+    setSyncStatus('offline', 'Local Only');
+  }
+}
+
+/* MANUAL REFRESH BUTTON (ALWAYS ACTIVE EVEN IF BROWSER REPORTS OFFLINE) */
+async function forceRefreshLive() {
+  const btn = document.getElementById('refreshBtn');
+  if (btn && btn.classList.contains('spinning')) return;
+  if (btn) btn.classList.add('spinning');
+  setSyncStatus('syncing', 'Refreshing…');
+
+  try {
+    if (!firebaseReady || !dbRef) initFirebaseSync();
+    if (firebaseReady && dbRef && typeof firebase !== 'undefined') {
+      try { firebase.database().goOnline(); } catch (e) {}
+      const snap = await Promise.race([
+        dbRef.once('value'),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
+      ]);
+      const data = snap.val();
+      if (data) {
+        applyCloudSnapshot(data, true);
+        setSyncStatus('live', 'Live Sync');
+        const banner = document.getElementById('offlineBanner');
+        if (banner) banner.style.display = 'none';
+        toast('✅ Live data synced from server', 'ok');
+        return;
+      } else {
+        // Cloud empty — attempt live repo BOM fetch if URL or local repo file exists
+        await tryAutoLoadRepoBom(true);
+        setSyncStatus('live', 'Live Sync');
+        toast('✅ Connected — up to date', 'ok');
+        return;
+      }
+    }
+    throw new Error('offline');
+  } catch (err) {
+    // Fallback cleanly to locally stored data
+    restoreBom();
+    restorePlan();
+    renderTotal();
+    renderDetail();
+    renderWarns();
+    setSyncStatus('offline', 'Offline');
+    toast('⚠️ Server unreachable — showing saved offline data', 'err');
+  } finally {
+    if (btn) btn.classList.remove('spinning');
+  }
+}
+
+function pushToCloud(node, payload, debounceMs = 450) {
+  if (!firebaseReady || !dbRef) return;
+  clearTimeout(syncTimers[node]);
+  setSyncStatus('syncing', 'Syncing…');
+  syncTimers[node] = setTimeout(() => {
+    const ts = Date.now();
+    lastAppliedTs[node] = ts;
+    const session = getSession();
+    dbRef.child(node).set({
+      ...payload,
+      ts,
+      by: DEVICE_ID,
+      user: session ? session.user : 'unknown'
+    }).then(() => {
+      setSyncStatus('live', 'Live Sync');
+    }).catch(err => {
+      console.warn(`Cloud sync failed (${node}):`, err);
+      setSyncStatus('offline', 'Sync Error');
+    });
+  }, debounceMs);
+}
+
 /* AUTH */
 const USERS={'manikanta':'manikanta@tcl','rasheed':'rasheed@tcl','rakesh':'rakesh@tcl','admin':'admin@tcl'};
 function getSession(){try{const s=JSON.parse(localStorage.getItem('bomreq.session')||'null');if(s&&s.exp>Date.now()&&USERS[s.user])return s;if(s)localStorage.removeItem('bomreq.session')}catch(e){}return null}
@@ -379,12 +688,23 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPro
 function installApp(){if(!deferredPrompt){toast('Use browser menu → Install app','err');return}deferredPrompt.prompt();deferredPrompt.userChoice.then(c=>{if(c.outcome==='accepted')document.getElementById('installBtn').style.display='none';deferredPrompt=null})}
 if('serviceWorker'in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 
-function toast(msg,type){const t=document.createElement('div');t.className='toast '+(type||'');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3500)}
+let activeToast = null;
+function toast(msg,type){
+  if(activeToast) activeToast.remove();
+  const t=document.createElement('div');
+  t.className='toast '+(type||'');
+  t.textContent=msg;
+  document.body.appendChild(t);
+  activeToast = t;
+  setTimeout(()=>{ if(t.parentNode) t.remove(); if(activeToast===t) activeToast=null; },3000);
+}
 
 /* OFFLINE BANNER */
 function updateOnlineStatus() {
   const banner = document.getElementById('offlineBanner');
   if (banner) banner.style.display = navigator.onLine ? 'none' : 'block';
+  if (!navigator.onLine) setSyncStatus('offline', 'Offline');
+  else if (firebaseReady) setSyncStatus('live', 'Live Sync');
 }
 window.addEventListener('online', updateOnlineStatus);
 window.addEventListener('offline', updateOnlineStatus);
@@ -399,16 +719,16 @@ let INITED=false;
 function fixEncoding(str){
   if(!str) return str;
   return String(str)
-    .replace(/\uFFFD/g, '±')   // The black diamond
-    .replace(/Â±/g, '±')       // Common Excel mojibake for ±
-    .replace(/â€“/g, '–')      // En-dash
-    .replace(/â€”/g, '—')      // Em-dash
-    .replace(/â€¢/g, '•')      // Bullet
-    .replace(/Â°/g, '°')       // Degree
-    .replace(/Âµ/g, 'µ')       // Micro
-    .replace(/â„¦/g, 'Ω')       // Ohm
-    .replace(/Î©/g, 'Ω')       // Ohm (alternate)
-    .replace(/â‚¬/g, '€');     // Euro
+    .replace(/\uFFFD/g, '±')
+    .replace(/Â±/g, '±')
+    .replace(/â€“/g, '–')
+    .replace(/â€”/g, '—')
+    .replace(/â€¢/g, '•')
+    .replace(/Â°/g, '°')
+    .replace(/Âµ/g, 'µ')
+    .replace(/â„¦/g, 'Ω')
+    .replace(/Î©/g, 'Ω')
+    .replace(/â‚¬/g, '€');
 }
 
 /* MULTI-SELECT LOGIC */
@@ -450,8 +770,6 @@ function setMSOptions(id, options, currentVals) {
 function updateMSHeader(id) {
   const header = document.getElementById(id).querySelector('.ms-header');
   const checked = getMSValues(id);
-  
-  // Default labels to prevent the "maerials" spelling bug
   const labels = {
     'ms-tStage': 'stages',
     'ms-tMachine': 'machines',
@@ -460,14 +778,8 @@ function updateMSHeader(id) {
     'ms-fMaterial': 'materials',
     'ms-fStage': 'stages'
   };
-  
   const defLabel = labels[id] || 'items';
-
-  if (checked.length === 0) {
-    header.textContent = 'All ' + defLabel + ' ▼';
-  } else {
-    header.textContent = checked.length + ' selected ▼';
-  }
+  header.textContent = checked.length === 0 ? ('All ' + defLabel + ' ▼') : (checked.length + ' selected ▼');
 }
 
 function esc(s){return(s??'').toString().replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -475,11 +787,62 @@ function nStage(s){return(s||'').toString().toLowerCase().replace(/\s+/g,' ').tr
 function parseTSVLine(line){if(line.includes('\t'))return line.split('\t');const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'&&line[i+1]==='"'){cur+='"';i++}else if(c==='"')q=false;else cur+=c}else{if(c==='"')q=true;else if(c===','){out.push(cur);cur=''}else cur+=c}}out.push(cur);return out.map(fixEncoding)}
 function parseDelim(txt){const lines=txt.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return[];const sep=lines[0].includes('\t')?'\t':',';return lines.map(l=>sep===','?parseTSVLine(l):l.split('\t').map(fixEncoding))}
 
-const DEFAULT_SYNONYMS={'nylon':['nylon','polyamide'],'polyamide':['nylon','polyamide'],'zerohalogen':['zerohalogen','zero halogen','zhfr','lszh','lsfh','halogen free','ZEROHALOGEN COMPOUND'],'zhfr':['zerohalogen','zero halogen','zhfr','lszh','halogen free','low smoke'],'lszh':['zerohalogen','zero halogen','zhfr','lszh','halogen free','low smoke'],'hdpe':['hdpe','high density poly','high density polyethylene'],'xlpe':['xlpe','cross-linked poly','crosslinked polyethylene','xlp'],'pvc':['pvc','polyvinyl chloride'],'pe':['pe','polyethylene'],'polyethylene':['pe','polyethylene'],'aluminium':['aluminium','aluminum'],'aluminum':['aluminium','aluminum'],'copper':['copper','cu'],'steel':['steel','galvanised','galvanized','gi wire'],'galvanised':['steel','galvanised','galvanized'],'galvanized':['steel','galvanised','galvanized'],'polyester':['polyester','polyster'],'polyster':['polyester','polyster'],'tin':['tin'],'fr':['fr','frls','flame retardant'],'frls':['fr','frls','flame retardant'],'lsfh':['lsfh','lszh','zerohalogen','halogen free']};
-let SYNONYMS=JSON.parse(localStorage.getItem('bomreq.synonyms')||'null')||{...DEFAULT_SYNONYMS};
-function expandSynonyms(mat){const key=(mat||'').toString().toLowerCase().trim();return(SYNONYMS[key]||[key]).map(s=>s.toLowerCase()).filter(Boolean)}
-function matchesMaterial(bomMat,syns){const hay=(bomMat||'').toString().toLowerCase();return syns.some(s=>hay.includes(s))}
-function isZeroHalogenSyns(syns){return syns.some(s=>['zerohalogen','zero halogen','zhfr','lszh','lsfh','halogen free','ZEROHALOGEN COMPOUND'].some(z=>s.includes(z)))}
+const DEFAULT_SYNONYMS={
+  'nylon':['nylon','polyamide'],
+  'polyamide':['nylon','polyamide'],
+  'zerohalogen':['zerohalogen','zero halogen','zero-halogen','zhfr','lszh','lsfh','halogen free','low smoke'],
+  'zero halogen':['zerohalogen','zero halogen','zero-halogen','zhfr','lszh','lsfh','halogen free','low smoke'],
+  'zhfr':['zerohalogen','zero halogen','zero-halogen','zhfr','lszh','lsfh','halogen free','low smoke'],
+  'lszh':['zerohalogen','zero halogen','zero-halogen','zhfr','lszh','lsfh','halogen free','low smoke'],
+  'hdpe':['hdpe','high density poly','high density polyethylene'],
+  'xlpe':['xlpe','cross-linked poly','crosslinked polyethylene','xlp'],
+  'pvc':['pvc','polyvinyl chloride'],
+  'pe':['pe','polyethylene'],
+  'polyethylene':['pe','polyethylene'],
+  'aluminium':['aluminium','aluminum'],
+  'aluminum':['aluminium','aluminum'],
+  'copper':['copper','cu'],
+  'steel':['steel','galvanised','galvanized','gi wire'],
+  'galvanised':['steel','galvanised','galvanized'],
+  'galvanized':['steel','galvanised','galvanized'],
+  'polyester':['polyester','polyster'],
+  'polyster':['polyester','polyster'],
+  'tin':['tin'],
+  'fr':['fr','frls','flame retardant'],
+  'frls':['fr','frls','flame retardant'],
+  'lsfh':['lsfh','lszh','zerohalogen','zero halogen','halogen free']
+};
+
+function normalizeSynonymMap(raw){
+  const out={};
+  Object.entries(raw||{}).forEach(([k,v])=>{
+    if(Array.isArray(v)){
+      out[String(k).toLowerCase().replace(/\s+/g,' ').trim()]=v.map(s=>String(s).toLowerCase().replace(/\s+/g,' ').trim()).filter(Boolean);
+    }
+  });
+  return out;
+}
+
+let SYNONYMS=normalizeSynonymMap(JSON.parse(localStorage.getItem('bomreq.synonyms')||'null')||DEFAULT_SYNONYMS);
+
+function expandSynonyms(mat){
+  const key=(mat||'').toString().toLowerCase().replace(/\s+/g,' ').trim();
+  if(!key)return [];
+  const terms=new Set(SYNONYMS[key]||[key]);
+  if(key.includes('zerohalogen')||key.includes('zero halogen')||key.includes('zero-halogen')){
+    (SYNONYMS['zerohalogen']||[]).forEach(t=>terms.add(t));
+    terms.add('zerohalogen');
+    terms.add(key);
+  }
+  return [...terms].map(s=>s.toLowerCase()).filter(Boolean);
+}
+function matchesMaterial(bomMat,syns){
+  const hay=(bomMat||'').toString().toLowerCase().replace(/\s+/g,' ').trim();
+  return syns.some(s=>hay.includes(s));
+}
+function isZeroHalogenSyns(syns){
+  return syns.some(s=>['zerohalogen','zero halogen','zero-halogen','zhfr','lszh','lsfh','halogen free'].some(z=>s.includes(z)));
+}
 function isHDPEMaterial(mat){if(!mat||!mat.trim())return false;const syns=expandSynonyms(mat);const g=SYNONYMS['hdpe']||['hdpe','high density poly'];return syns.some(s=>g.some(h=>s===h||s.includes(h)))}
 
 function isInnerFamilyStage(s){return /^inner\s*sheath/i.test(s)||/^additional\s*inner\s*sheath/i.test(s)||/^2nd?\s*(additional\s*)?inner\s*sheath/i.test(s)||/^inner\s*sheath\s*\d/i.test(s)||/^armou?r\s*bedding/i.test(s)}
@@ -492,9 +855,21 @@ function isArmoringStage(s){return /^armou?r(ing)?$/i.test(s)||/^tape\s*over\s*a
 function isArmorBedding(s){return /^armou?r\s*bedding/i.test(s)}
 function isFinalInnerTrigger(pn){return /^final\s*inner(\s*sheath)?$/i.test(pn)}
 
-/* NAV */
+/* INSTANT SMOOTH TAB SWITCHING */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
-function go(t){document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('active'));document.querySelector(`nav button[data-t="${t}"]`).classList.add('active');document.getElementById(t).classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
+function go(t){
+  const curTab = document.querySelector('.tab.active');
+  const nextTab = document.getElementById(t);
+  if (curTab === nextTab) return;
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active', x.dataset.t === t));
+  if (curTab) curTab.classList.remove('active');
+  if (nextTab) {
+    nextTab.classList.remove('active');
+    void nextTab.offsetWidth; // trigger crisp reflow animation
+    nextTab.classList.add('active');
+  }
+  if (window.scrollY > 0) window.scrollTo({top:0,behavior:'auto'});
+}
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey){const k=e.key;if(k>='1'&&k<='6'){e.preventDefault();go(['setup','plan','stages','total','detail','warns'][+k-1])}else if(k.toLowerCase()==='g'){e.preventDefault();generate()}else if(k.toLowerCase()==='e'){e.preventDefault();const a=document.querySelector('.tab.active').id;if(a==='total')exportTotal();else if(a==='detail')exportDetail()}}});
 
 function hasContent(tr){return Array.from(tr.querySelectorAll('td[contenteditable]')).some(c=>c.textContent.trim())}
@@ -505,13 +880,25 @@ const PLAN_COLS=[{ph:'Inner / Inner Sheath / Additional Inner Sheath / Outer / O
 function addPlanRow(data){const body=document.getElementById('planGridBody');const tr=document.createElement('tr');tr.innerHTML=`<td class="rownum">${body.children.length+1}</td>`+PLAN_COLS.map((c,i)=>{const v=data?(data[i]||''):'';return `<td contenteditable="true" data-col="${i}" data-ph="${esc(c.ph)}" class="${c.num?'num':''}">${esc(v)}</td>`}).join('')+`<td class="actions"><button class="del-btn" title="Delete">×</button></td>`;tr.querySelector('.del-btn').onclick=()=>{tr.remove();if(!body.children.length)addPlanRow();renumberPlan();updatePlanCount();savePlanToStorage()};tr.querySelectorAll('td[contenteditable]').forEach(td=>{td.addEventListener('input',()=>{if(tr===body.lastElementChild&&hasContent(tr))addPlanRow();updatePlanCount();savePlanToStorage()});td.addEventListener('keydown',e=>navKey(e,td,addPlanRow))});body.appendChild(tr);return tr}
 function renumberPlan(){document.querySelectorAll('#planGridBody tr').forEach((tr,i)=>{tr.querySelector('.rownum').textContent=i+1})}
 function updatePlanCount(){const n=Array.from(document.querySelectorAll('#planGridBody tr')).filter(hasContent).length;document.getElementById('planCount').textContent=n+' row'+(n===1?'':'s')}
-function savePlanToStorage(){const body=document.getElementById('planGridBody');const rows=Array.from(body.children).map(tr=>Array.from(tr.querySelectorAll('td[contenteditable]')).map(c=>c.textContent)).filter(r=>r.some(c=>c.trim()));localStorage.setItem(LS_PLAN,JSON.stringify(rows))}
-function clearPlanGrid(){if(!confirm('Clear planning rows?'))return;document.getElementById('planGridBody').innerHTML='';for(let i=0;i<3;i++)addPlanRow();renumberPlan();updatePlanCount();savePlanToStorage();document.getElementById('planStatus').innerHTML=''}
+function savePlanToStorage(skipCloud){
+  const body=document.getElementById('planGridBody');
+  const rows=Array.from(body.children).map(tr=>Array.from(tr.querySelectorAll('td[contenteditable]')).map(c=>c.textContent)).filter(r=>r.some(c=>c.trim()));
+  localStorage.setItem(LS_PLAN,JSON.stringify(rows));
+  if(!skipCloud) pushToCloud('plan', { rows });
+}
+function applyPlanRowsToDom(rows){
+  const body=document.getElementById('planGridBody');
+  body.innerHTML='';
+  if(!rows||!rows.length){for(let i=0;i<3;i++)addPlanRow()}
+  else{rows.forEach(r=>addPlanRow(r));addPlanRow()}
+  renumberPlan();updatePlanCount();
+}
+function clearPlanGrid(){if(!confirm('Clear planning rows across all devices?'))return;document.getElementById('planGridBody').innerHTML='';for(let i=0;i<3;i++)addPlanRow();renumberPlan();updatePlanCount();savePlanToStorage();document.getElementById('planStatus').innerHTML=''}
 function initPlanGrid(){document.getElementById('planGridBody').innerHTML='';for(let i=0;i<3;i++)addPlanRow();renumberPlan();updatePlanCount()}
-function restorePlan(){try{const s=localStorage.getItem(LS_PLAN);if(!s){initPlanGrid();return}const rows=JSON.parse(s);const body=document.getElementById('planGridBody');body.innerHTML='';if(!rows.length){for(let i=0;i<3;i++)addPlanRow()}else{rows.forEach(r=>addPlanRow(r));addPlanRow()}renumberPlan();updatePlanCount()}catch(e){initPlanGrid()}}
+function restorePlan(){try{const s=localStorage.getItem(LS_PLAN);if(!s){initPlanGrid();return}applyPlanRowsToDom(JSON.parse(s))}catch(e){initPlanGrid()}}
 function getPlanData(){const body=document.getElementById('planGridBody');const out=[];Array.from(body.children).forEach((tr,i)=>{if(!hasContent(tr))return;const c=Array.from(tr.querySelectorAll('td[contenteditable]')).map(x=>x.textContent.trim());const item=c[3]||'';out.push({rowNum:i+1,stage:c[0]||'',job:c[1]||'',customer:c[2]||'',item,itemPrefix:item.split('-')[0].trim(),desc:c[4]||'',qty:parseFloat(c[5])||0,material:c[6]||'',colour:c[7]||'',machine:c[8]||''})});return out}
 document.getElementById('planGridTable').addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(!t)return;e.preventDefault();pastePlan(fixEncoding(t))});
-function pastePlan(text){const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return;let rows=lines.map(l=>parseTSVLine(l));if(rows.length&&isPlanHeader(rows[0]))rows.shift();if(!rows.length)return;const body=document.getElementById('planGridBody');body.innerHTML='';rows.forEach(r=>addPlanRow(r));addPlanRow();renumberPlan();updatePlanCount();savePlanToStorage();document.getElementById('planStatus').innerHTML=`<div class="summary">✅ Pasted ${rows.length} planning rows</div>`}
+function pastePlan(text){const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return;let rows=lines.map(l=>parseTSVLine(l));if(rows.length&&isPlanHeader(rows[0]))rows.shift();if(!rows.length)return;applyPlanRowsToDom(rows);savePlanToStorage();document.getElementById('planStatus').innerHTML=`<div class="summary">✅ Pasted ${rows.length} planning rows (synced live)</div>`}
 function isPlanHeader(r){if(!r)return false;return /^stage$/i.test((r[0]||'').trim())&&r.some(c=>/job|item|qty|planned/i.test(c||''))}
 
 /* BOM GRID */
@@ -519,36 +906,48 @@ const BOM_COLS=[{ph:'338607'},{ph:'4'},{ph:'ARMORING'},{ph:'32.553',num:true},{p
 function addBomRow(data){const body=document.getElementById('bomGridBody');const tr=document.createElement('tr');tr.innerHTML=`<td class="rownum">${body.children.length+1}</td>`+BOM_COLS.map((c,i)=>{const v=data?(data[i]||''):'';return `<td contenteditable="true" data-col="${i}" data-ph="${esc(c.ph)}" class="${c.num?'num':''}">${esc(v)}</td>`}).join('')+`<td class="actions"><button class="del-btn" title="Delete">×</button></td>`;tr.querySelector('.del-btn').onclick=()=>{tr.remove();if(!body.children.length)addBomRow();renumberBom();updateBomCount();saveBomToStorage();refreshStages()};tr.querySelectorAll('td[contenteditable]').forEach(td=>{td.addEventListener('input',()=>{if(tr===body.lastElementChild&&hasContent(tr))addBomRow();updateBomCount();saveBomToStorage();refreshStages()});td.addEventListener('keydown',e=>navKey(e,td,addBomRow))});body.appendChild(tr);return tr}
 function renumberBom(){document.querySelectorAll('#bomGridBody tr').forEach((tr,i)=>{tr.querySelector('.rownum').textContent=i+1})}
 function updateBomCount(){const n=Array.from(document.querySelectorAll('#bomGridBody tr')).filter(hasContent).length;document.getElementById('bomCount').textContent=n+' row'+(n===1?'':'s')}
-function saveBomToStorage(){const body=document.getElementById('bomGridBody');const rows=Array.from(body.children).map(tr=>Array.from(tr.querySelectorAll('td[contenteditable]')).map(c=>c.textContent)).filter(r=>r.some(c=>c.trim()));localStorage.setItem(LS_BOM,JSON.stringify(rows))}
-function clearBomGrid(){if(!confirm('Clear BOM rows?'))return;document.getElementById('bomGridBody').innerHTML='';for(let i=0;i<2;i++)addBomRow();renumberBom();updateBomCount();saveBomToStorage();document.getElementById('bomStatus').innerHTML='';refreshStages()}
+function saveBomToStorage(skipCloud){
+  const body=document.getElementById('bomGridBody');
+  const rows=Array.from(body.children).map(tr=>Array.from(tr.querySelectorAll('td[contenteditable]')).map(c=>c.textContent)).filter(r=>r.some(c=>c.trim()));
+  localStorage.setItem(LS_BOM,JSON.stringify(rows));
+  if(!skipCloud) pushToCloud('bom', { rows }, 700);
+}
+function applyBomRowsToDom(rows){
+  const body=document.getElementById('bomGridBody');
+  body.innerHTML='';
+  if(!rows||!rows.length){for(let i=0;i<2;i++)addBomRow()}
+  else{rows.forEach(r=>addBomRow(r));addBomRow()}
+  renumberBom();updateBomCount();refreshStages();
+}
+function clearBomGrid(){if(!confirm('Clear BOM rows across all devices?'))return;document.getElementById('bomGridBody').innerHTML='';for(let i=0;i<2;i++)addBomRow();renumberBom();updateBomCount();saveBomToStorage();document.getElementById('bomStatus').innerHTML='';refreshStages()}
 function initBomGrid(){document.getElementById('bomGridBody').innerHTML='';for(let i=0;i<2;i++)addBomRow();renumberBom();updateBomCount()}
-function restoreBom(){try{const s=localStorage.getItem(LS_BOM);if(!s){initBomGrid();refreshStages();return}const rows=JSON.parse(s);const body=document.getElementById('bomGridBody');body.innerHTML='';if(!rows.length){for(let i=0;i<2;i++)addBomRow()}else{rows.forEach(r=>addBomRow(r));addBomRow()}renumberBom();updateBomCount();refreshStages()}catch(e){initBomGrid();refreshStages()}}
+function restoreBom(){try{const s=localStorage.getItem(LS_BOM);if(!s){initBomGrid();refreshStages();return}applyBomRowsToDom(JSON.parse(s))}catch(e){initBomGrid();refreshStages()}}
 function getBomData(){const body=document.getElementById('bomGridBody');const out=[];Array.from(body.children).forEach(tr=>{if(!hasContent(tr))return;const c=Array.from(tr.querySelectorAll('td[contenteditable]')).map(x=>x.textContent.trim());const rate=parseFloat(c[3]);if(!c[0]||!c[1]||!c[2]||isNaN(rate))return;out.push({job:c[0],item:c[1],stage:c[2],stageNorm:nStage(c[2]),rate,matCode:c[4]||'',material:c[5]||'',matDesc:c[6]||'',colour:c[7]||''})});return out}
 document.getElementById('bomGridTable').addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(!t)return;e.preventDefault();pasteBom(fixEncoding(t))});
-function pasteBom(text){const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return;let rows=lines.map(l=>parseTSVLine(l));const h=rows[0]||[];const map={job:idxOf(h,['sales order']),item:idxOf(h,['item']),stage:idxOf(h,['operation jdm']),rate:idxOf(h,['bom/km - jdm','bom/km']),matCode:idxOf(h,['material code']),material:idxOf(h,['material disc']),matDesc:idxOf(h,['size']),colour:idxOf(h,['colour','color'])};if(map.job<0||map.item<0||map.stage<0||map.rate<0)return alert('BOM paste needs header:\nSALES ORDER · ITEM · OPERATION JDM · BOM/KM - JDM');rows.shift();const dataRows=rows.filter(r=>r.some(c=>c&&c.toString().trim())).map(r=>[r[map.job]||'',r[map.item]||'',r[map.stage]||'',r[map.rate]||'',map.matCode>=0?(r[map.matCode]||''):'',map.material>=0?(r[map.material]||''):'',map.matDesc>=0?(r[map.matDesc]||''):'',map.colour>=0?(r[map.colour]||''):'']);if(!dataRows.length)return alert('No data rows');const body=document.getElementById('bomGridBody');body.innerHTML='';dataRows.forEach(r=>addBomRow(r));addBomRow();renumberBom();updateBomCount();saveBomToStorage();refreshStages();document.getElementById('bomStatus').innerHTML=`<div class="summary">✅ Parsed ${dataRows.length} BOM rows</div>`}
+function pasteBom(text){const lines=text.split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return;let rows=lines.map(l=>parseTSVLine(l));const headerIdx=rows.findIndex(r=>idxOf(r,['sales order'])>=0&&idxOf(r,['operation jdm'])>=0);if(headerIdx<0)return alert('BOM paste needs header:\nSALES ORDER · ITEM · OPERATION JDM · BOM/KM - JDM');const h=rows[headerIdx];const map={job:idxOf(h,['sales order']),item:idxOf(h,['item']),stage:idxOf(h,['operation jdm']),rate:idxOf(h,['bom/km - jdm','bom/km']),matCode:idxOf(h,['material code']),material:idxOf(h,['material disc']),matDesc:idxOf(h,['size']),colour:idxOf(h,['colour','color'])};const dataRows=rows.slice(headerIdx+1).filter(r=>r.some(c=>c&&c.toString().trim())).map(r=>[r[map.job]||'',r[map.item]||'',r[map.stage]||'',r[map.rate]||'',map.matCode>=0?(r[map.matCode]||''):'',map.material>=0?(r[map.material]||''):'',map.matDesc>=0?(r[map.matDesc]||''):'',map.colour>=0?(r[map.colour]||''):'']);if(!dataRows.length)return alert('No data rows');applyBomRowsToDom(dataRows);saveBomToStorage();document.getElementById('bomStatus').innerHTML=`<div class="summary">✅ Parsed ${dataRows.length} BOM rows (synced live)</div>`}
 function idxOf(h,pats){for(let i=0;i<h.length;i++){const x=(h[i]||'').toLowerCase().trim();if(pats.some(p=>x===p))return i}for(let i=0;i<h.length;i++){const x=(h[i]||'').toLowerCase().trim();if(pats.some(p=>x.includes(p)))return i}return -1}
 
 /* FILE + GITHUB */
 function wireDrop(zoneId,inputId,handler){const z=document.getElementById(zoneId),i=document.getElementById(inputId);z.onclick=()=>i.click();z.ondragover=e=>{e.preventDefault();z.classList.add('drag')};z.ondragleave=()=>z.classList.remove('drag');z.ondrop=e=>{e.preventDefault();z.classList.remove('drag');if(e.dataTransfer.files.length)readFile(e.dataTransfer.files[0],handler)};i.onchange=e=>{if(e.target.files[0])readFile(e.target.files[0],handler);i.value=''}}
 async function readFile(f,handler){if(f.name.toLowerCase().endsWith('.csv')){handler(parseDelim(fixEncoding(await f.text())))}else{const b=await f.arrayBuffer();const wb=XLSX.read(b,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handler(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}}
 function handleBomFile(rows){if(!rows.length)return alert('Empty file');const tsv=rows.map(r=>r.map(c=>fixEncoding(c==null?'':String(c))).join('\t')).join('\n');pasteBom(tsv)}
-function handlePlanFile(rows){if(!rows.length)return alert('Empty file');let data=rows;if(isPlanHeader(rows[0]))data=rows.slice(1);const body=document.getElementById('planGridBody');body.innerHTML='';data.forEach(r=>addPlanRow(r.map(c=>fixEncoding(c==null?'':String(c)))));addPlanRow();renumberPlan();updatePlanCount();savePlanToStorage();document.getElementById('planStatus').innerHTML=`<div class="summary">✅ Loaded ${data.length} planning rows</div>`}
+function handlePlanFile(rows){if(!rows.length)return alert('Empty file');let data=rows;if(isPlanHeader(rows[0]))data=rows.slice(1);const clean=data.map(r=>r.map(c=>fixEncoding(c==null?'':String(c))));applyPlanRowsToDom(clean);savePlanToStorage();document.getElementById('planStatus').innerHTML=`<div class="summary">✅ Loaded ${data.length} planning rows (synced live)</div>`}
 function toRawUrl(u){u=u.trim();if(u.includes('raw.githubusercontent.com'))return u;const m=u.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/(.+)$/);if(m)return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;return u}
-async function loadFromGitHubUrl(){const url=toRawUrl(document.getElementById('ghUrl').value);if(!url)return alert('Paste GitHub URL');try{toast('Fetching...');const res=await fetch(url);if(!res.ok)throw new Error('HTTP '+res.status);if(url.toLowerCase().includes('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ BOM loaded','ok')}catch(e){toast('Failed: '+e.message,'err')}}
-async function tryAutoLoadRepoBom(){if(localStorage.getItem(LS_BOM))return;const cands=['bom.csv','bom.xlsx','bom.xls','BOM.csv','BOM.xlsx'];for(const f of cands){try{const head=await fetch(f,{method:'HEAD'});if(!head.ok)continue;const res=await fetch(f);if(!res.ok)continue;if(f.toLowerCase().endsWith('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ Auto-loaded BOM','ok');return}catch(e){}}}
+async function loadFromGitHubUrl(){const url=toRawUrl(document.getElementById('ghUrl').value);if(!url)return alert('Paste GitHub URL');try{toast('Fetching...');const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);if(url.toLowerCase().includes('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ BOM loaded & synced','ok')}catch(e){toast('Failed: '+e.message,'err')}}
+async function tryAutoLoadRepoBom(force=false){if(!force && localStorage.getItem(LS_BOM))return;const cands=['bom.csv','bom.xlsx','bom.xls','BOM.csv','BOM.xlsx'];for(const f of cands){try{const res=await fetch(f,{cache:'no-store'});if(!res.ok)continue;if(f.toLowerCase().endsWith('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ Auto-loaded BOM','ok');return}catch(e){}}}
 
 /* STAGES */
 function stageFamilyLabel(s){if(isLayingStage(s))return 'Laying';if(isBraidingStage(s))return 'Braiding';if(isArmoringStage(s))return 'Armoring';if(isInnerFamilyStage(s))return 'Inner';return ''}
 function refreshStages(){const bom=getBomData();const cnt={};bom.forEach(b=>cnt[b.stage]=(cnt[b.stage]||0)+1);const el=document.getElementById('stageList');const st=Object.keys(cnt).sort();if(!st.length){el.innerHTML='<div class="empty"><span class="icon">⚙️</span>Load BOM first</div>';return}const saved=JSON.parse(localStorage.getItem(LS_STG)||'null');const savedSet=saved?new Set(saved):null;el.innerHTML=st.map(s=>{const pack=nStage(s)==='packing';const chk=pack?false:(savedSet?savedSet.has(s):true);const fam=stageFamilyLabel(s);return `<label class="${chk?'on':''} ${pack?'disabled':''}"><input type="checkbox" data-st="${esc(s)}" ${chk?'checked':''} ${pack?'disabled':''}><span>${esc(s)}</span>${fam?`<span class="fam">${esc(fam)}</span>`:''}<span class="cnt">${cnt[s]}</span>${pack?'<span class="tag excl">excl</span>':''}</label>`}).join('');el.querySelectorAll('input:not(:disabled)').forEach(cb=>{cb.onchange=()=>{cb.closest('label').classList.toggle('on',cb.checked);saveStages()}})}
-function saveStages(){const a=[...document.querySelectorAll('#stageList input:checked')].map(cb=>cb.dataset.st);localStorage.setItem(LS_STG,JSON.stringify(a))}
+function saveStages(){const a=[...document.querySelectorAll('#stageList input:checked')].map(cb=>cb.dataset.st);localStorage.setItem(LS_STG,JSON.stringify(a));pushToCloud('stages',{selected:a},300)}
 function selectAllStages(v){document.querySelectorAll('#stageList input:not(:disabled)').forEach(cb=>{cb.checked=v;cb.closest('label').classList.toggle('on',v)});saveStages()}
 function resetStages(){document.querySelectorAll('#stageList input:not(:disabled)').forEach(cb=>{cb.checked=true;cb.closest('label').classList.add('on')});saveStages()}
 function selectedStages(){const s=new Set();document.querySelectorAll('#stageList input:checked').forEach(cb=>s.add(nStage(cb.dataset.st)));return s}
 
 /* SYNONYMS */
 function loadSynEditor(){document.getElementById('synEditor').value=JSON.stringify(SYNONYMS,null,2)}
-function saveSynonyms(){try{const p=JSON.parse(document.getElementById('synEditor').value);if(typeof p!=='object'||Array.isArray(p))throw new Error('Object required');const c={};Object.entries(p).forEach(([k,v])=>{if(Array.isArray(v))c[k.toLowerCase().trim()]=v.map(s=>String(s).toLowerCase().trim()).filter(Boolean)});SYNONYMS=c;localStorage.setItem('bomreq.synonyms',JSON.stringify(c));document.getElementById('synStatus').textContent='✅ Saved';setTimeout(()=>document.getElementById('synStatus').textContent='',3000)}catch(e){alert('Invalid JSON: '+e.message)}}
-function resetSynonyms(){if(!confirm('Reset synonyms?'))return;SYNONYMS={...DEFAULT_SYNONYMS};localStorage.removeItem('bomreq.synonyms');loadSynEditor();document.getElementById('synStatus').textContent='✅ Reset';setTimeout(()=>document.getElementById('synStatus').textContent='',3000)}
+function saveSynonyms(){try{const p=JSON.parse(document.getElementById('synEditor').value);if(typeof p!=='object'||Array.isArray(p))throw new Error('Object required');const c=normalizeSynonymMap(p);SYNONYMS=c;localStorage.setItem('bomreq.synonyms',JSON.stringify(c));pushToCloud('synonyms',{map:c},200);document.getElementById('synStatus').textContent='✅ Saved & synced';setTimeout(()=>document.getElementById('synStatus').textContent='',3000)}catch(e){alert('Invalid JSON: '+e.message)}}
+function resetSynonyms(){if(!confirm('Reset synonyms across all devices?'))return;SYNONYMS=normalizeSynonymMap(DEFAULT_SYNONYMS);localStorage.removeItem('bomreq.synonyms');loadSynEditor();pushToCloud('synonyms',{map:SYNONYMS},200);document.getElementById('synStatus').textContent='✅ Reset & synced';setTimeout(()=>document.getElementById('synStatus').textContent='',3000)}
 
 /* RESOLVE */
 function resolvePlanRow(pr,pn,cands){
@@ -631,8 +1030,9 @@ function generate(){
   Object.entries(byJI).forEach(([k,st])=>{if(st.has('inner sheath')&&(st.has('armor bedding')||st.has('armour bedding'))){const[j,i]=k.split('|');warns.push({level:'warning',msg:`Job ${j}/Item ${i}: Inner + Armor Bedding both present — possible double-count`})}});
   S.detail=detail;S.warns=warns;
   renderTotal();renderDetail();renderWarns();
-  document.getElementById('genStatus').innerHTML=`<div class="summary">✅ ${detail.length} detail rows${warns.length?` · ${warns.length} warnings`:''}</div>`;
+  document.getElementById('genStatus').innerHTML=`<div class="summary">✅ ${detail.length} detail rows${warns.length?` · ${warns.length} warnings`:''} (synced live)</div>`;
   const b=document.getElementById('warnBadge');if(warns.length){b.textContent=warns.length;b.style.display='inline'}else b.style.display='none';
+  pushToCloud('generated', { detail, warns }, 150);
   go('total')
 }
 
@@ -750,7 +1150,17 @@ function dl(rows,fn){const csv=rows.map(r=>r.map(c=>{const s=(c==null?'':String(
 function exportTotal(){if(!S.detail.length)return alert('Generate first');const rows=getFilteredForTotal(),agg=aggregate(rows);if(!agg.length)return alert('No rows match');dl([['Material','Colour','Qty (kg)','Jobs','Material Code','Stages'],...agg.map(t=>[t.material,t.colour,t.qty.toFixed(3),t.jobs,t.codes,t.stages])],`daily_total_${new Date().toISOString().slice(0,10)}.csv`)}
 function exportDetail(){if(!S.detail.length)return alert('Generate first');const rows=getFilteredDetail();if(!rows.length)return alert('No rows match filter');dl([['#','Job','Item','Plan Stage','Qty','BOM Stage','Material','Colour','Machine','Code','Description','Rate','Required (kg)'],...rows.map(d=>[d.seq,d.job,d.item,d.planStage,d.qty,d.bomStage,d.material,d.colour,d.machine,d.matCode,d.matDesc,d.rate.toFixed(3),d.required.toFixed(3)])],`per_row_detail_${new Date().toISOString().slice(0,10)}.csv`)}
 
-function initApp(){if(INITED)return;INITED=true;wireDrop('bomDrop','bomFile',handleBomFile);wireDrop('planDrop','planFile',handlePlanFile);restoreBom();restorePlan();loadSynEditor();tryAutoLoadRepoBom()}
+function initApp(){
+  if(INITED)return;
+  INITED=true;
+  wireDrop('bomDrop','bomFile',handleBomFile);
+  wireDrop('planDrop','planFile',handlePlanFile);
+  restoreBom();
+  restorePlan();
+  loadSynEditor();
+  initFirebaseSync();
+  tryAutoLoadRepoBom();
+}
 
 const session=getSession();
 if(session){showApp(session.user)}else{document.getElementById('loginScreen').style.display='flex'}
