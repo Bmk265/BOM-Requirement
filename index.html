@@ -6,9 +6,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <style>
 :root{
   --bg:#f8fafc;--card:#fff;--bd:#e2e8f0;--bd2:#cbd5e1;
@@ -24,7 +24,6 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--tx);font-size:13px;line-height:1.5;-webkit-font-smoothing:antialiased}
 
-/* SMOOTH GPU TRANSITIONS */
 @keyframes tabReveal{from{opacity:0;transform:translate3d(0,4px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 @keyframes dropReveal{from{opacity:0;transform:translate3d(0,-4px,0) scale(0.98)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
 @keyframes toastIn{from{opacity:0;transform:translate3d(0,10px,0) scale(0.96)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
@@ -90,7 +89,6 @@ h2{font-size:15px;font-weight:600;margin-bottom:4px}
 .gh-input-row input:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px var(--acbg)}
 .gh-hint{color:var(--tx3);font-size:10.5px;margin-top:6px}
 
-/* MULTI-SELECT FILTER CSS */
 .filter-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;z-index:10;position:relative}
 .filter-bar input[type="text"]{padding:6px 10px;border:1px solid var(--bd);border-radius:6px;font-size:12px;font-family:inherit;background:#fff;flex:1;min-width:220px;transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}
 .filter-bar input[type="text"]:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 2px var(--acbg)}
@@ -182,7 +180,6 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 .toast.ok{background:var(--ok)}
 .toast.err{background:var(--er)}
 
-/* MOBILE RESPONSIVE TWEAKS */
 @media (max-width: 640px) {
   header { padding: 12px 16px; gap: 8px; flex-wrap: wrap; }
   nav { padding: 0 12px; top: 57px; }
@@ -191,12 +188,10 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
   .gh-input-row { flex-direction: column; }
 }
 
-/* ── PRINT HELPERS (screen) ─────────────────────────────── */
 .print-header{display:none}
 .print-footer{display:none}
 .col-codes{display:none}
 
-/* ── PRINT: exact A4 portrait ───────────────────────────── */
 @page { size: A4 portrait; margin: 10mm; }
 
 @media print{
@@ -233,7 +228,6 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
   .col-codes{display:table-cell!important}
 }
 
-/* ── OFFLINE BANNER ─────────────────────────────── */
 #offlineBanner {
   display: none; position: fixed; top: 0; left: 0; right: 0; 
   background: #d97706; color: #fff; text-align: center; 
@@ -242,7 +236,6 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 }
 </style></head><body>
 
-<!-- OFFLINE BANNER -->
 <div id="offlineBanner">⚠️ Browser reports offline — tap Refresh anytime to check live server</div>
 
 <div id="loginScreen" class="login-screen">
@@ -266,7 +259,7 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
   <div class="spacer"></div>
   <div class="user-info">
     <button class="refresh-btn" id="refreshBtn" onclick="forceRefreshLive()" title="Fetch latest live data from server"><span class="ico-spin">↻</span><span>Refresh</span></button>
-    <span class="sync-badge syncing" id="syncBadge" title="Firebase Live Sync Status"><span class="sync-dot"></span><span id="syncText">Connecting…</span></span>
+    <span class="sync-badge syncing" id="syncBadge" title="Firebase Live Sync Status"><span class="sync-dot"></span><span id="syncText">Local Ready</span></span>
     <span class="user-chip" id="userChip">—</span>
     <button class="install-btn" id="installBtn" onclick="installApp()">⬇ Install App</button>
     <button class="logout-btn" onclick="logout()">Sign out</button>
@@ -427,7 +420,7 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 
 <script>
 /* ==========================================================
-   FIREBASE REALTIME DATABASE CONFIG
+   FIREBASE REALTIME DATABASE CONFIG (FAST NON-BLOCKING)
    ========================================================== */
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAl7nRh7ifxet1vc-eR4QQXnuw92Yndvnc",
@@ -443,6 +436,7 @@ const DEVICE_ID = 'dev_' + Math.random().toString(36).slice(2, 10);
 
 let dbRef = null;
 let firebaseReady = false;
+let fbConnectTimer = null;
 const lastAppliedTs = { bom: 0, plan: 0, stages: 0, synonyms: 0, generated: 0 };
 const syncTimers = {};
 
@@ -518,9 +512,31 @@ function applyCloudSnapshot(rootData, forceApply = false) {
   return updated;
 }
 
-function initFirebaseSync() {
-  if (typeof firebase === 'undefined' || !FIREBASE_CONFIG.databaseURL) {
-    setSyncStatus('offline', 'Local Only');
+/* Fast HTTP REST fetch with strict 3.5s AbortController so refresh NEVER hangs */
+async function fetchCloudRest(timeoutMs = 3500) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const url = `${FIREBASE_CONFIG.databaseURL.replace(/\/$/, '')}/${DB_ROOT}.json?t=${Date.now()}`;
+    const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function initFirebaseSync(attempt = 0) {
+  if (typeof firebase === 'undefined') {
+    if (attempt < 15) {
+      setTimeout(() => initFirebaseSync(attempt + 1), 200);
+    } else {
+      setSyncStatus('offline', 'Local Ready');
+    }
+    return;
+  }
+  if (!FIREBASE_CONFIG.databaseURL) {
+    setSyncStatus('offline', 'Local Ready');
     return;
   }
   try {
@@ -529,9 +545,22 @@ function initFirebaseSync() {
     dbRef = db.ref(DB_ROOT);
     firebaseReady = true;
 
+    // Never leave status stuck on "Connecting..." past 3s
+    clearTimeout(fbConnectTimer);
+    fbConnectTimer = setTimeout(() => {
+      const txt = document.getElementById('syncText');
+      if (txt && txt.textContent === 'Connecting…') {
+        setSyncStatus('offline', 'Offline / Local');
+      }
+    }, 3000);
+
     db.ref('.info/connected').on('value', snap => {
-      if (snap.val() === true) setSyncStatus('live', 'Live Sync');
-      else setSyncStatus('offline', 'Offline');
+      if (snap.val() === true) {
+        clearTimeout(fbConnectTimer);
+        setSyncStatus('live', 'Live Sync');
+      } else {
+        setSyncStatus('offline', 'Offline');
+      }
     });
 
     // 1. Live BOM rows listener
@@ -603,11 +632,11 @@ function initFirebaseSync() {
     });
   } catch (err) {
     console.warn('Firebase init failed:', err);
-    setSyncStatus('offline', 'Local Only');
+    setSyncStatus('offline', 'Local Ready');
   }
 }
 
-/* MANUAL REFRESH BUTTON (ALWAYS ACTIVE EVEN IF BROWSER REPORTS OFFLINE) */
+/* MANUAL REFRESH BUTTON (ALWAYS ACTIVE EVEN IF OFFLINE — 3.5s FAST TIMEOUT) */
 async function forceRefreshLive() {
   const btn = document.getElementById('refreshBtn');
   if (btn && btn.classList.contains('spinning')) return;
@@ -616,31 +645,26 @@ async function forceRefreshLive() {
 
   try {
     if (!firebaseReady || !dbRef) initFirebaseSync();
-    if (firebaseReady && dbRef && typeof firebase !== 'undefined') {
+    if (firebaseReady && typeof firebase !== 'undefined') {
       try { firebase.database().goOnline(); } catch (e) {}
-      const snap = await Promise.race([
-        dbRef.once('value'),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000))
-      ]);
-      const data = snap.val();
-      if (data) {
-        applyCloudSnapshot(data, true);
-        setSyncStatus('live', 'Live Sync');
-        const banner = document.getElementById('offlineBanner');
-        if (banner) banner.style.display = 'none';
-        toast('✅ Live data synced from server', 'ok');
-        return;
-      } else {
-        // Cloud empty — attempt live repo BOM fetch if URL or local repo file exists
-        await tryAutoLoadRepoBom(true);
-        setSyncStatus('live', 'Live Sync');
-        toast('✅ Connected — up to date', 'ok');
-        return;
-      }
     }
-    throw new Error('offline');
+
+    // Use fast 3.5s REST fetch so it NEVER hangs 4 minutes on stale WebSockets
+    const data = await fetchCloudRest(3500);
+    const banner = document.getElementById('offlineBanner');
+    if (banner) banner.style.display = 'none';
+
+    if (data) {
+      applyCloudSnapshot(data, true);
+      setSyncStatus('live', 'Live Sync');
+      toast('✅ Live data synced from server', 'ok');
+    } else {
+      await tryAutoLoadRepoBom(true);
+      setSyncStatus('live', 'Live Sync');
+      toast('✅ Connected — up to date', 'ok');
+    }
   } catch (err) {
-    // Fallback cleanly to locally stored data
+    // Immediate fallback to locally cached data
     restoreBom();
     restorePlan();
     renderTotal();
@@ -670,7 +694,7 @@ function pushToCloud(node, payload, debounceMs = 450) {
       setSyncStatus('live', 'Live Sync');
     }).catch(err => {
       console.warn(`Cloud sync failed (${node}):`, err);
-      setSyncStatus('offline', 'Sync Error');
+      setSyncStatus('offline', 'Offline');
     });
   }, debounceMs);
 }
@@ -682,11 +706,17 @@ function handleLogin(e){e.preventDefault();const u=document.getElementById('logi
 function logout(){if(!confirm('Sign out?'))return;localStorage.removeItem('bomreq.session');location.reload()}
 function showApp(user){document.getElementById('loginScreen').style.display='none';document.getElementById('app').style.display='block';document.getElementById('userChip').textContent=user;initApp()}
 
-/* PWA */
+/* PWA + NON-BLOCKING SW UPDATE */
 let deferredPrompt;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const b=document.getElementById('installBtn');if(b)b.style.display='inline-flex'});
 function installApp(){if(!deferredPrompt){toast('Use browser menu → Install app','err');return}deferredPrompt.prompt();deferredPrompt.userChoice.then(c=>{if(c.outcome==='accepted')document.getElementById('installBtn').style.display='none';deferredPrompt=null})}
-if('serviceWorker'in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+if('serviceWorker'in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      try{reg.update()}catch(e){}
+    }).catch(()=>{});
+  });
+}
 
 let activeToast = null;
 function toast(msg,type){
@@ -865,7 +895,7 @@ function go(t){
   if (curTab) curTab.classList.remove('active');
   if (nextTab) {
     nextTab.classList.remove('active');
-    void nextTab.offsetWidth; // trigger crisp reflow animation
+    void nextTab.offsetWidth;
     nextTab.classList.add('active');
   }
   if (window.scrollY > 0) window.scrollTo({top:0,behavior:'auto'});
@@ -929,12 +959,12 @@ function idxOf(h,pats){for(let i=0;i<h.length;i++){const x=(h[i]||'').toLowerCas
 
 /* FILE + GITHUB */
 function wireDrop(zoneId,inputId,handler){const z=document.getElementById(zoneId),i=document.getElementById(inputId);z.onclick=()=>i.click();z.ondragover=e=>{e.preventDefault();z.classList.add('drag')};z.ondragleave=()=>z.classList.remove('drag');z.ondrop=e=>{e.preventDefault();z.classList.remove('drag');if(e.dataTransfer.files.length)readFile(e.dataTransfer.files[0],handler)};i.onchange=e=>{if(e.target.files[0])readFile(e.target.files[0],handler);i.value=''}}
-async function readFile(f,handler){if(f.name.toLowerCase().endsWith('.csv')){handler(parseDelim(fixEncoding(await f.text())))}else{const b=await f.arrayBuffer();const wb=XLSX.read(b,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handler(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}}
+async function readFile(f,handler){if(typeof XLSX==='undefined'&&!f.name.toLowerCase().endsWith('.csv')){return alert('Excel library still loading — please wait 1 second and try again')}if(f.name.toLowerCase().endsWith('.csv')){handler(parseDelim(fixEncoding(await f.text())))}else{const b=await f.arrayBuffer();const wb=XLSX.read(b,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handler(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}}
 function handleBomFile(rows){if(!rows.length)return alert('Empty file');const tsv=rows.map(r=>r.map(c=>fixEncoding(c==null?'':String(c))).join('\t')).join('\n');pasteBom(tsv)}
 function handlePlanFile(rows){if(!rows.length)return alert('Empty file');let data=rows;if(isPlanHeader(rows[0]))data=rows.slice(1);const clean=data.map(r=>r.map(c=>fixEncoding(c==null?'':String(c))));applyPlanRowsToDom(clean);savePlanToStorage();document.getElementById('planStatus').innerHTML=`<div class="summary">✅ Loaded ${data.length} planning rows (synced live)</div>`}
 function toRawUrl(u){u=u.trim();if(u.includes('raw.githubusercontent.com'))return u;const m=u.match(/^https?:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/(.+)$/);if(m)return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;return u}
 async function loadFromGitHubUrl(){const url=toRawUrl(document.getElementById('ghUrl').value);if(!url)return alert('Paste GitHub URL');try{toast('Fetching...');const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);if(url.toLowerCase().includes('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ BOM loaded & synced','ok')}catch(e){toast('Failed: '+e.message,'err')}}
-async function tryAutoLoadRepoBom(force=false){if(!force && localStorage.getItem(LS_BOM))return;const cands=['bom.csv','bom.xlsx','bom.xls','BOM.csv','BOM.xlsx'];for(const f of cands){try{const res=await fetch(f,{cache:'no-store'});if(!res.ok)continue;if(f.toLowerCase().endsWith('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ Auto-loaded BOM','ok');return}catch(e){}}}
+async function tryAutoLoadRepoBom(force=false){if(!force && localStorage.getItem(LS_BOM))return;const cands=['bom.csv','bom.xlsx','bom.xls','BOM.csv','BOM.xlsx'];for(const f of cands){try{const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),2500);const res=await fetch(f,{cache:'no-store',signal:ctrl.signal});clearTimeout(t);if(!res.ok)continue;if(f.toLowerCase().endsWith('.csv')){handleBomFile(parseDelim(fixEncoding(await res.text())))}else{if(typeof XLSX==='undefined')continue;const buf=await res.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];handleBomFile(XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}))}toast('✅ Auto-loaded BOM','ok');return}catch(e){}}}
 
 /* STAGES */
 function stageFamilyLabel(s){if(isLayingStage(s))return 'Laying';if(isBraidingStage(s))return 'Braiding';if(isArmoringStage(s))return 'Armoring';if(isInnerFamilyStage(s))return 'Inner';return ''}
