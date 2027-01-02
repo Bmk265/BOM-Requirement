@@ -214,8 +214,8 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
   .table-wrap{max-height:none;overflow:visible;border:none}
 
   .print-header{display:block;text-align:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #000}
-  .print-header .ph-title{font-size:16px;font-weight:700;color:#000}
-  .print-header .ph-sub{font-size:10px;color:#333;margin-top:2px}
+  .ph-title{font-size:16px;font-weight:700;color:#000}
+  .ph-sub{font-size:10px;color:#333;margin-top:2px}
 
   .print-footer{
     display:flex;justify-content:space-between;
@@ -307,7 +307,7 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
 <section id="plan" class="tab">
 <div class="card">
   <h2>Planning Data</h2>
-  <p class="hint">Paste rows (Tab-separated). No header needed. <strong>Machine Name</strong> is the last column. Inner-family stages require Material. Syncs live across all devices.</p>
+  <p class="hint">Paste rows (Tab-separated). No header needed. <strong>Machine Name</strong> is the last column. Syncs live across all devices.</p>
   <div class="drop-zone" id="planDrop"><span class="icon">📋</span><div><div class="title">Drop planning file or click</div><div class="sub">.csv / .xlsx / .xls</div></div></div>
   <input type="file" id="planFile" accept=".csv,.xlsx,.xls" style="display:none">
   <div class="grid-toolbar"><button class="btn sec sm" onclick="addPlanRow()">+ Add row</button><button class="btn sec sm" onclick="clearPlanGrid()">Clear all</button><span class="count" id="planCount">0 rows</span></div>
@@ -331,7 +331,7 @@ textarea:focus{outline:none;border-color:var(--ac);background:#fff;box-shadow:0 
     <div class="family-card"><h4>Armoring</h4><code>ARMORING</code><code>ARMOURING</code><code>TAPE OVER ARMOR*</code> · triggers: armor / armour / armoring / armouring</div>
     <div class="family-card"><h4>Inner Sheath</h4><code>INNER SHEATH</code><code>ADDITIONAL INNER SHEATH</code><code>INNER SHEATH 2</code><code>ARMOR BEDDING</code> · triggers: inner, inner sheath</div>
     <div class="family-card"><h4>Outer Sheath</h4><code>OUTER SHEATH</code> · triggers: outer, outer sheath</div>
-    <div class="family-card"><h4>Final Inner</h4><code>ARMOR BEDDING</code> only · warn if material ≠ zerohalogen</div>
+    <div class="family-card"><h4>Final Inner</h4><code>ARMOR BEDDING</code> only · accepts any material given</div>
     <div class="family-card"><h4>HDPE on sheath layer</h4>Inner Sheath or Additional Inner Sheath with HDPE → also pulls <code>TAPE OVER LAY</code></div>
   </div></details>
   <details><summary>▸ Material synonyms</summary>
@@ -545,7 +545,6 @@ function initFirebaseSync(attempt = 0) {
     dbRef = db.ref(DB_ROOT);
     firebaseReady = true;
 
-    // Never leave status stuck on "Connecting..." past 3s
     clearTimeout(fbConnectTimer);
     fbConnectTimer = setTimeout(() => {
       const txt = document.getElementById('syncText');
@@ -563,7 +562,6 @@ function initFirebaseSync(attempt = 0) {
       }
     });
 
-    // 1. Live BOM rows listener
     dbRef.child('bom').on('value', snap => {
       const val = snap.val();
       if (!val || !Array.isArray(val.rows)) return;
@@ -577,7 +575,6 @@ function initFirebaseSync(attempt = 0) {
       }
     });
 
-    // 2. Live Planning rows listener
     dbRef.child('plan').on('value', snap => {
       const val = snap.val();
       if (!val || !Array.isArray(val.rows)) return;
@@ -591,7 +588,6 @@ function initFirebaseSync(attempt = 0) {
       }
     });
 
-    // 3. Live Stage filter listener
     dbRef.child('stages').on('value', snap => {
       const val = snap.val();
       if (!val || !Array.isArray(val.selected)) return;
@@ -601,7 +597,6 @@ function initFirebaseSync(attempt = 0) {
       refreshStages();
     });
 
-    // 4. Live Synonyms listener
     dbRef.child('synonyms').on('value', snap => {
       const val = snap.val();
       if (!val || !val.map) return;
@@ -612,7 +607,6 @@ function initFirebaseSync(attempt = 0) {
       loadSynEditor();
     });
 
-    // 5. Live Generated BOM results listener
     dbRef.child('generated').on('value', snap => {
       const val = snap.val();
       if (!val) return;
@@ -649,7 +643,6 @@ async function forceRefreshLive() {
       try { firebase.database().goOnline(); } catch (e) {}
     }
 
-    // Use fast 3.5s REST fetch so it NEVER hangs 4 minutes on stale WebSockets
     const data = await fetchCloudRest(3500);
     const banner = document.getElementById('offlineBanner');
     if (banner) banner.style.display = 'none';
@@ -664,7 +657,6 @@ async function forceRefreshLive() {
       toast('✅ Connected — up to date', 'ok');
     }
   } catch (err) {
-    // Immediate fallback to locally cached data
     restoreBom();
     restorePlan();
     renderTotal();
@@ -984,13 +976,15 @@ function resolvePlanRow(pr,pn,cands){
   if(pn==='inner')pn='inner sheath';
   else if(pn==='outer')pn='outer sheath';
   if(isFinalInnerTrigger(pn)){
-    const mat=(pr.material||'').trim(),syns=expandSynonyms(mat),isZero=isZeroHalogenSyns(syns);
     const ab=cands.filter(b=>isArmorBedding(b.stageNorm));
-    const w=[];
-    if(!mat)w.push('Final Inner requires Material (zerohalogen expected)');
-    else if(!isZero)w.push(`Final Inner usually requires zerohalogen — got '${mat}'`);
-    if(!ab.length){w.push('No ARMOR BEDDING rows');return {stages:[],warning:w.join('; ')}}
-    return {stages:ab,warning:w.length?w.join('; '):null}
+    if(!ab.length)return {stages:[],warning:'No ARMOR BEDDING rows'};
+    const mat=(pr.material||'').trim();
+    if(mat){
+      const syns=expandSynonyms(mat);
+      const matFiltered=ab.filter(b=>matchesMaterial(b.material,syns));
+      if(matFiltered.length)return {stages:matFiltered};
+    }
+    return {stages:ab};
   }
   if(isArmoringTrigger(pn)){
     const m=cands.filter(b=>isArmoringStage(b.stageNorm));
@@ -1009,14 +1003,18 @@ function resolvePlanRow(pr,pn,cands){
   }
   if(isInnerFamilyStage(pn)){
     const mat=(pr.material||'').trim();
-    if(!mat)return {stages:[],warning:'Inner-family requires Material'};
     const isGen=isGenericInner(pn);
     const pool=isGen?cands.filter(b=>isInnerFamilyStage(b.stageNorm)):cands.filter(b=>b.stageNorm===pn);
     if(!pool.length)return {stages:[],warning:'No Inner-family stages'};
+    if(!mat){
+      return {stages:pool};
+    }
     const syns=expandSynonyms(mat);
     const hit=new Set();
     pool.forEach(b=>{if(matchesMaterial(b.material,syns))hit.add(b.stageNorm)});
-    if(!hit.size){const w=isGen?'any Inner-family stage':`"${pr.stage}"`;return {stages:[],warning:`Material '${mat}' not found in ${w}`}}
+    if(!hit.size){
+      return {stages:pool,warning:`Material '${mat}' not explicitly matched in BOM — included all ${isGen?'Inner-family':pr.stage} rows`};
+    }
     const matched=pool.filter(b=>hit.has(b.stageNorm));
     if(isSheathLayerStage(pn)&&isHDPEMaterial(mat)){
       const tol=cands.filter(b=>/^tape\s*over\s*lay$/i.test(b.stageNorm));
